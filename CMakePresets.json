@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "qt-mingw-debug",
+      "displayName": "Qt 6.11 MinGW Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_PREFIX_PATH": "E:/Program/QTCore/6.11.1/mingw_64",
+        "CMAKE_C_COMPILER": "E:/Program/QTCore/Tools/mingw1310_64/bin/gcc.exe",
+        "CMAKE_CXX_COMPILER": "E:/Program/QTCore/Tools/mingw1310_64/bin/g++.exe",
+        "CMAKE_MAKE_PROGRAM": "E:/Program/QTCore/Tools/Ninja/ninja.exe"
+      },
+      "environment": {
+        "PATH": "E:/Program/QTCore/6.11.1/mingw_64/bin;E:/Program/QTCore/Tools/mingw1310_64/bin;E:/Program/QTCore/Tools/Ninja;$penv{PATH}"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "qt-mingw-debug",
+      "configurePreset": "qt-mingw-debug"
+    }
+  ]
+}

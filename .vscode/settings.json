@@ -1,0 +1,8 @@
+{
+  "cmake.configureOnOpen": true,
+  "cmake.useCMakePresets": "always",
+  "cmake.cmakePath": "E:/Program/QTCore/Tools/CMake_64/bin/cmake.exe",
+  "cmake.buildDirectory": "${workspaceFolder}/out/build/${presetName}",
+  "qt-core.qtInstallationRoot": "E:/Program/QTCore",
+  "qt-core.qtFolder": "E:/Program/QTCore/6.11.1/mingw_64"
+}

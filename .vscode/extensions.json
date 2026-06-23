@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "ms-vscode.cmake-tools",
+    "theqtcompany.qt-core",
+    "theqtcompany.qt-qml",
+    "theqtcompany.qt-cpp"
+  ]
+}
