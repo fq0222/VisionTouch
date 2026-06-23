@@ -4,4 +4,4 @@ project(VisionTouch LANGUAGES CXX)
 
 set(VISIONTOUCH_QTSCRCPY_ROOT "${CMAKE_SOURCE_DIR}/third_party/QtScrcpy")
 
-add_subdirectory(desktop/qt-demo)
+add_subdirectory(desktop/visiontouch)

@@ -10,7 +10,7 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("VisionTouch"));
-    QGuiApplication::setApplicationName(QStringLiteral("VisionTouch Qt Demo"));
+    QGuiApplication::setApplicationName(QStringLiteral("VisionTouch"));
 
     qmlRegisterType<ScreenCastController>("VisionTouch.ScreenCast", 1, 0, "ScreenCastController");
     qmlRegisterType<ScreenCastItem>("VisionTouch.ScreenCast", 1, 0, "ScreenCastItem");
@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
 
-    engine.loadFromModule("VisionTouchDemo", "Main");
+    engine.loadFromModule("VisionTouch", "Main");
 
     return app.exec();
 }

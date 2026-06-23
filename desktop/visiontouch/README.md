@@ -1,6 +1,6 @@
-# VisionTouch Qt Demo
+# VisionTouch 桌面端
 
-这是一个最小 Qt 6.11 + QML 桌面演示工程，用于验证本地 Qt SDK、MinGW、CMake、Ninja 和 VS Code 链路。
+这是 VisionTouch 的 Qt 6.11 + QML 桌面工程，负责承载投屏、设备连接和后续自动化控制界面。
 
 ## 构建
 
@@ -14,5 +14,5 @@ E:\Program\QTCore\Tools\CMake_64\bin\cmake.exe --build --preset qt-mingw-debug
 ## 运行
 
 ```powershell
-.\out\build\qt-mingw-debug\desktop\qt-demo\VisionTouchQtDemo.exe
+.\out\build\qt-mingw-debug\desktop\visiontouch\VisionTouch.exe
 ```

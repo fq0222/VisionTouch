@@ -10,7 +10,7 @@ add_subdirectory(
     "${CMAKE_BINARY_DIR}/third_party/QtScrcpyCore"
 )
 
-qt_add_executable(VisionTouchQtDemo
+qt_add_executable(VisionTouch
     src/main.cpp
     src/screencast/screencastcontroller.cpp
     src/screencast/screencastcontroller.h
@@ -18,14 +18,14 @@ qt_add_executable(VisionTouchQtDemo
     src/screencast/screencastitem.h
 )
 
-qt_add_qml_module(VisionTouchQtDemo
-    URI VisionTouchDemo
+qt_add_qml_module(VisionTouch
+    URI VisionTouch
     VERSION 1.0
     QML_FILES
         qml/Main.qml
 )
 
-target_link_libraries(VisionTouchQtDemo
+target_link_libraries(VisionTouch
     PRIVATE
         Qt6::Quick
         Qt6::QuickControls2
@@ -37,7 +37,7 @@ target_link_libraries(VisionTouchQtDemo
         QtScrcpyCore
 )
 
-set_target_properties(VisionTouchQtDemo PROPERTIES
+set_target_properties(VisionTouch PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     WIN32_EXECUTABLE TRUE

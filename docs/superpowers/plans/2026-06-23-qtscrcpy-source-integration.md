@@ -16,11 +16,11 @@
 - Create: `third_party/QtScrcpy/VISIONTOUCH_VENDOR.md`，记录来源、提交和集成说明。
 - Modify: `.gitignore`，允许提交 QtScrcpy vendored 运行依赖。
 - Modify: `CMakeLists.txt`，接入第三方核心源码和桌面工程。
-- Modify: `desktop/qt-demo/CMakeLists.txt`，链接 QtScrcpyCore 并注册桥接源码。
-- Create: `desktop/qt-demo/src/screencast/screencastcontroller.h/.cpp`，QML 控制器。
-- Create: `desktop/qt-demo/src/screencast/screencastitem.h/.cpp`，投屏 QML Item。
-- Modify: `desktop/qt-demo/src/main.cpp`，注册 QML 类型。
-- Modify: `desktop/qt-demo/qml/Main.qml`，实现 2x2 页面。
+- Modify: `desktop/visiontouch/CMakeLists.txt`，链接 QtScrcpyCore 并注册桥接源码。
+- Create: `desktop/visiontouch/src/screencast/screencastcontroller.h/.cpp`，QML 控制器。
+- Create: `desktop/visiontouch/src/screencast/screencastitem.h/.cpp`，投屏 QML Item。
+- Modify: `desktop/visiontouch/src/main.cpp`，注册 QML 类型。
+- Modify: `desktop/visiontouch/qml/Main.qml`，实现 2x2 页面。
 - Create: `tests/qml_structure/test_qtscrcpy_integration.ps1`，结构回归检查。
 
 ## Task 1: 导入源码和记录来源
