@@ -51,6 +51,15 @@ ui_*.h
 *.idb
 *.exp
 
+# Vendored QtScrcpy runtime dependencies
+!third_party/QtScrcpy/**/*.a
+!third_party/QtScrcpy/**/*.lib
+!third_party/QtScrcpy/**/*.dll
+!third_party/QtScrcpy/**/*.dylib
+!third_party/QtScrcpy/**/*.so
+!third_party/QtScrcpy/**/*.so.*
+!third_party/QtScrcpy/**/*.exe
+
 # Runtime and logs
 *.log
 *.tmp
