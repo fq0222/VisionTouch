@@ -11,12 +11,26 @@
 #include <QRegularExpression>
 
 namespace {
+/**
+ * @brief 当前接收 QtScrcpyCore 日志转发的控制器。
+ *
+ * 使用 QPointer 是为了在 QML 页面销毁后自动变空，避免全局消息处理器访问悬空对象。
+ */
 QPointer<ScreenCastController> g_screenCastMessageController;
+/**
+ * @brief 安装自定义消息处理器前的 Qt 原始消息处理器。
+ */
 QtMessageHandler g_previousMessageHandler = nullptr;
+/**
+ * @brief 标记全局 Qt 消息处理器是否已经安装。
+ */
 bool g_messageHandlerInstalled = false;
 
 /**
  * @brief 捕获 QtScrcpyCore 的关键控制通道日志并转发到 QML 运行日志。
+ * @param type Qt 消息级别。
+ * @param context Qt 消息上下文。
+ * @param message Qt 日志正文。
  *
  * QtScrcpyCore 的触控写入和 Android server 输出都发生在上游内部，页面层只能知道事件
  * 已经进入桥接对象。这里筛选固定前缀的控制通道日志和 ADB server 输出，异步转发到控制器，
@@ -43,6 +57,12 @@ void handleQtScrcpyMessage(QtMsgType type, const QMessageLogContext &context, co
 }
 }
 
+/**
+ * @brief 创建投屏控制器并连接 ADB 与 QtScrcpyCore 回调。
+ * @param parent Qt 对象树父对象。
+ *
+ * 构造函数会设置平台相关 ADB 路径、安装一次全局日志转发器，并初始化界面状态。
+ */
 ScreenCastController::ScreenCastController(QObject *parent)
     : QObject(parent)
 {
@@ -72,6 +92,11 @@ ScreenCastController::ScreenCastController(QObject *parent)
     appendLog(QStringLiteral("投屏控制器已初始化，ADB 路径：%1").arg(applicationFilePath(QStringLiteral("adb.exe"))));
 }
 
+/**
+ * @brief 销毁投屏控制器并恢复全局日志处理器。
+ *
+ * 销毁时主动断开所有 QtScrcpyCore 设备，避免后台线程继续向已销毁页面发送帧或设备状态。
+ */
 ScreenCastController::~ScreenCastController()
 {
     qsc::IDeviceManage::getInstance().disconnectAllDevice();
@@ -83,16 +108,28 @@ ScreenCastController::~ScreenCastController()
     }
 }
 
+/**
+ * @brief 获取最近一次 ADB 刷新得到的设备列表。
+ * @return 设备序列号列表。
+ */
 QStringList ScreenCastController::devices() const
 {
     return m_devices;
 }
 
+/**
+ * @brief 获取当前选中的设备序列号。
+ * @return USB 序列号、WiFi ADB 地址或空字符串。
+ */
 QString ScreenCastController::selectedSerial() const
 {
     return m_selectedSerial;
 }
 
+/**
+ * @brief 设置当前选中设备。
+ * @param serial 设备序列号。
+ */
 void ScreenCastController::setSelectedSerial(const QString &serial)
 {
     if (m_selectedSerial == serial) {
@@ -103,16 +140,30 @@ void ScreenCastController::setSelectedSerial(const QString &serial)
     emit selectedSerialChanged();
 }
 
+/**
+ * @brief 获取当前正在投屏的设备序列号。
+ * @return 活动设备序列号；无活动投屏时为空。
+ */
 QString ScreenCastController::activeSerial() const
 {
     return m_activeSerial;
 }
 
+/**
+ * @brief 获取当前 scrcpy 采集长边上限。
+ * @return 0 表示原始分辨率，否则为长边像素上限。
+ */
 int ScreenCastController::maxSize() const
 {
     return m_maxSize;
 }
 
+/**
+ * @brief 设置 scrcpy 采集长边上限。
+ * @param maxSize 0 表示原始分辨率；正数表示长边像素上限。
+ *
+ * 该参数属于 scrcpy server 启动参数；如果当前已经投屏，会重启连接使参数生效。
+ */
 void ScreenCastController::setMaxSize(int maxSize)
 {
     if (m_maxSize == maxSize) {
@@ -128,11 +179,21 @@ void ScreenCastController::setMaxSize(int maxSize)
     }
 }
 
+/**
+ * @brief 获取当前视频码率。
+ * @return bit/s 为单位的视频码率。
+ */
 int ScreenCastController::bitRate() const
 {
     return m_bitRate;
 }
 
+/**
+ * @brief 设置当前视频码率。
+ * @param bitRate bit/s 为单位的视频码率。
+ *
+ * 非正数会被忽略。该参数属于 scrcpy server 启动参数，活动投屏会被重启。
+ */
 void ScreenCastController::setBitRate(int bitRate)
 {
     if (bitRate <= 0 || m_bitRate == bitRate) {
@@ -148,16 +209,28 @@ void ScreenCastController::setBitRate(int bitRate)
     }
 }
 
+/**
+ * @brief 获取当前采集方向。
+ * @return scrcpy capture_orientation 使用的角度值。
+ */
 int ScreenCastController::captureOrientation() const
 {
     return m_captureOrientation;
 }
 
+/**
+ * @brief 获取 WiFi ADB 目标 IP。
+ * @return IP 字符串，可能为空。
+ */
 QString ScreenCastController::wifiIp() const
 {
     return m_wifiIp;
 }
 
+/**
+ * @brief 设置 WiFi ADB 目标 IP。
+ * @param wifiIp IP 字符串，保存前会裁剪首尾空白。
+ */
 void ScreenCastController::setWifiIp(const QString &wifiIp)
 {
     if (m_wifiIp == wifiIp) {
@@ -168,11 +241,19 @@ void ScreenCastController::setWifiIp(const QString &wifiIp)
     emit wifiIpChanged();
 }
 
+/**
+ * @brief 获取 WiFi ADB 目标端口。
+ * @return 端口字符串。
+ */
 QString ScreenCastController::wifiPort() const
 {
     return m_wifiPort;
 }
 
+/**
+ * @brief 设置 WiFi ADB 目标端口。
+ * @param wifiPort 端口字符串，保存前会裁剪首尾空白。
+ */
 void ScreenCastController::setWifiPort(const QString &wifiPort)
 {
     if (m_wifiPort == wifiPort) {
@@ -183,21 +264,38 @@ void ScreenCastController::setWifiPort(const QString &wifiPort)
     emit wifiPortChanged();
 }
 
+/**
+ * @brief 获取界面短状态文本。
+ * @return 当前状态文本。
+ */
 QString ScreenCastController::statusText() const
 {
     return m_statusText;
 }
 
+/**
+ * @brief 获取换行拼接后的运行日志。
+ * @return 最近日志行文本。
+ */
 QString ScreenCastController::logText() const
 {
     return m_logs.join(QLatin1Char('\n'));
 }
 
+/**
+ * @brief 获取运行日志行列表。
+ * @return 最近日志行列表。
+ */
 QStringList ScreenCastController::logLines() const
 {
     return m_logs;
 }
 
+/**
+ * @brief 执行 adb devices 并刷新设备列表。
+ *
+ * 如果 ADB 进程正在执行其他命令，本次刷新会被拒绝并写入日志。
+ */
 void ScreenCastController::refreshDevices()
 {
     if (adbBusy()) {
@@ -210,6 +308,11 @@ void ScreenCastController::refreshDevices()
     m_adb.execute(QString(), QStringList() << QStringLiteral("devices"));
 }
 
+/**
+ * @brief 使用 USB 设备启动投屏。
+ *
+ * 优先使用界面选中设备；没有选中时自动选择第一个非 WiFi 地址的 USB 设备。
+ */
 void ScreenCastController::connectUsb()
 {
     QString serial = m_selectedSerial.trimmed();
@@ -232,6 +335,11 @@ void ScreenCastController::connectUsb()
     startMirror(serial);
 }
 
+/**
+ * @brief 从当前 USB 设备读取 wlan0 IP。
+ *
+ * 该函数依赖 USB 连接和设备存在 wlan0 网络接口；解析失败时会提示用户确认网络。
+ */
 void ScreenCastController::getWifiIp()
 {
     if (adbBusy()) {
@@ -251,6 +359,11 @@ void ScreenCastController::getWifiIp()
     m_adb.execute(serial, QStringList() << QStringLiteral("shell") << QStringLiteral("ifconfig") << QStringLiteral("wlan0"));
 }
 
+/**
+ * @brief 在当前 USB 设备上执行 adb tcpip。
+ *
+ * 端口为空时使用 5555。执行完成后仍需要 connectWifi() 建立 WiFi ADB 连接。
+ */
 void ScreenCastController::startAdbd()
 {
     if (adbBusy()) {
@@ -271,6 +384,11 @@ void ScreenCastController::startAdbd()
     m_adb.execute(serial, QStringList() << QStringLiteral("tcpip") << port);
 }
 
+/**
+ * @brief 通过 WiFi ADB 地址连接设备并启动投屏。
+ *
+ * IP 为空时不会执行 ADB 命令。连接命令成功后会把 IP:port 作为选中设备并启动投屏。
+ */
 void ScreenCastController::connectWifi()
 {
     if (adbBusy()) {
@@ -291,6 +409,11 @@ void ScreenCastController::connectWifi()
     m_adb.execute(QString(), QStringList() << QStringLiteral("connect") << address);
 }
 
+/**
+ * @brief 停止当前活动投屏。
+ *
+ * 没有活动设备时只更新界面状态；有活动设备时交由 QtScrcpyCore 断开。
+ */
 void ScreenCastController::stopMirror()
 {
     if (m_activeSerial.isEmpty()) {
@@ -302,6 +425,12 @@ void ScreenCastController::stopMirror()
     qsc::IDeviceManage::getInstance().disconnectDevice(m_activeSerial);
 }
 
+/**
+ * @brief 追加 UI 或 QtScrcpyCore 转发来的日志。
+ * @param message 日志正文。
+ *
+ * 该函数会识别 Android 触控注入权限缺失的典型日志，并写入更明确的界面提示。
+ */
 void ScreenCastController::appendUiLog(const QString &message)
 {
     appendLog(message);
@@ -315,16 +444,29 @@ void ScreenCastController::appendUiLog(const QString &message)
     }
 }
 
+/**
+ * @brief 切换为竖屏采集。
+ */
 void ScreenCastController::setPortraitOrientation()
 {
     setCaptureOrientation(0, QStringLiteral("竖屏"));
 }
 
+/**
+ * @brief 切换为横屏采集。
+ */
 void ScreenCastController::setLandscapeOrientation()
 {
     setCaptureOrientation(270, QStringLiteral("横屏（逆时针 90 度）"));
 }
 
+/**
+ * @brief 处理 ADB 子进程执行结果。
+ * @param result ADB 进程启动或执行结果。
+ *
+ * 该函数根据 m_pendingCommand 解析 stdout：设备刷新解析序列号，WiFi IP 解析 wlan0，
+ * connect 成功后会继续启动投屏。错误路径会同时更新界面状态和运行日志。
+ */
 void ScreenCastController::handleAdbResult(qsc::AdbProcess::ADB_EXEC_RESULT result)
 {
     if (result == qsc::AdbProcess::AER_SUCCESS_START) {
@@ -382,6 +524,15 @@ void ScreenCastController::handleAdbResult(qsc::AdbProcess::ADB_EXEC_RESULT resu
     }
 }
 
+/**
+ * @brief 处理 QtScrcpyCore 设备连接回调。
+ * @param success 是否连接成功。
+ * @param serial 设备序列号。
+ * @param deviceName QtScrcpyCore 返回的设备名称。
+ * @param size 设备画面尺寸。
+ *
+ * 只有 success 为 true 时才会把设备标记为 activeSerial，失败只记录状态和日志。
+ */
 void ScreenCastController::handleDeviceConnected(bool success, const QString &serial, const QString &deviceName, const QSize &size)
 {
     if (!success) {
@@ -399,6 +550,12 @@ void ScreenCastController::handleDeviceConnected(bool success, const QString &se
                   .arg(size.height()));
 }
 
+/**
+ * @brief 处理 QtScrcpyCore 设备断开回调。
+ * @param serial 已断开设备序列号。
+ *
+ * 如果断开的正是当前活动设备，会清空 activeSerial 并更新界面状态。
+ */
 void ScreenCastController::handleDeviceDisconnected(const QString &serial)
 {
     appendLog(QStringLiteral("设备已断开：%1").arg(serial));
@@ -409,6 +566,13 @@ void ScreenCastController::handleDeviceDisconnected(const QString &serial)
     }
 }
 
+/**
+ * @brief 启动指定设备的 scrcpy 投屏。
+ * @param serial USB 序列号或 WiFi ADB 地址。
+ *
+ * 该函数会检查 scrcpy-server 是否存在，并使用当前分辨率、码率和方向构建设备参数。
+ * 如果已有其他设备正在投屏，会先断开旧设备以保持当前页面只管理一个活动投屏。
+ */
 void ScreenCastController::startMirror(const QString &serial)
 {
     const QString serverPath = applicationFilePath(QStringLiteral("scrcpy-server"));
@@ -430,11 +594,23 @@ void ScreenCastController::startMirror(const QString &serial)
     qsc::IDeviceManage::getInstance().connectDevice(buildDeviceParams(serial));
 }
 
+/**
+ * @brief 因采集方向变化重启投屏。
+ * @param serial 当前活动设备序列号。
+ * @param label 方向中文名称。
+ */
 void ScreenCastController::restartMirrorForOrientation(QString serial, const QString &label)
 {
     restartMirrorForSettings(serial, QStringLiteral("方向：%1").arg(label));
 }
 
+/**
+ * @brief 因 scrcpy server 启动参数变化重启投屏。
+ * @param serial 当前活动设备序列号。
+ * @param reason 参数变化原因，用于运行日志。
+ *
+ * 分辨率、码率和方向都只能在启动 server 时传入；运行中修改必须断开并重新连接。
+ */
 void ScreenCastController::restartMirrorForSettings(QString serial, const QString &reason)
 {
     if (serial.trimmed().isEmpty()) {
@@ -446,6 +622,11 @@ void ScreenCastController::restartMirrorForSettings(QString serial, const QStrin
     startMirror(serial);
 }
 
+/**
+ * @brief 设置采集方向并按需重启当前投屏。
+ * @param orientation scrcpy capture_orientation 参数。
+ * @param label 中文方向名称。
+ */
 void ScreenCastController::setCaptureOrientation(int orientation, const QString &label)
 {
     if (m_captureOrientation == orientation) {
@@ -462,6 +643,14 @@ void ScreenCastController::setCaptureOrientation(int orientation, const QString 
     }
 }
 
+/**
+ * @brief 构建 QtScrcpyCore 连接设备所需参数。
+ * @param serial 目标设备序列号。
+ * @return 填充当前投屏参数的 DeviceParams。
+ *
+ * 此处集中维护 scrcpy server 路径、视频分辨率、码率、帧率和方向参数，避免 QML
+ * 或其他调用点直接依赖上游 QtScrcpyCore 的结构体细节。
+ */
 qsc::DeviceParams ScreenCastController::buildDeviceParams(const QString &serial) const
 {
     qsc::DeviceParams params;
@@ -482,11 +671,22 @@ qsc::DeviceParams ScreenCastController::buildDeviceParams(const QString &serial)
     return params;
 }
 
+/**
+ * @brief 解析构建输出目录下的附属文件路径。
+ * @param fileName 文件名。
+ * @return 位于应用程序目录下的绝对路径。
+ */
 QString ScreenCastController::applicationFilePath(const QString &fileName) const
 {
     return QDir(QCoreApplication::applicationDirPath()).filePath(fileName);
 }
 
+/**
+ * @brief 检查当前 ADB 子进程是否忙碌。
+ * @return true 表示已有命令在执行，新命令应被忽略。
+ *
+ * 忙碌时会写入状态和日志，防止用户连续点击导致 pending command 状态被覆盖。
+ */
 bool ScreenCastController::adbBusy()
 {
     if (!m_adb.isRuning()) {
@@ -498,6 +698,10 @@ bool ScreenCastController::adbBusy()
     return true;
 }
 
+/**
+ * @brief 更新界面短状态。
+ * @param statusText 新状态文本。
+ */
 void ScreenCastController::setStatusText(const QString &statusText)
 {
     if (m_statusText == statusText) {
@@ -508,6 +712,12 @@ void ScreenCastController::setStatusText(const QString &statusText)
     emit statusTextChanged();
 }
 
+/**
+ * @brief 追加一行运行日志。
+ * @param message 日志正文。
+ *
+ * 日志会自动附加本地时间戳并限制最多 120 行，避免长时间投屏导致 QML 文本无限增长。
+ */
 void ScreenCastController::appendLog(const QString &message)
 {
     const QString timestamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyy/M/d H:mm:ss"));
@@ -518,6 +728,12 @@ void ScreenCastController::appendLog(const QString &message)
     emit logTextChanged();
 }
 
+/**
+ * @brief 更新设备列表并修正当前选中设备。
+ * @param devices 新设备序列号列表。
+ *
+ * 如果当前选中设备已经不在新列表里，会自动选择列表首项或清空选择。
+ */
 void ScreenCastController::setDevices(const QStringList &devices)
 {
     if (m_devices == devices) {
@@ -532,6 +748,11 @@ void ScreenCastController::setDevices(const QStringList &devices)
     }
 }
 
+/**
+ * @brief 判断设备序列号是否为 WiFi ADB 地址。
+ * @param serial 待判断序列号。
+ * @return true 表示形如 IPv4:port。
+ */
 bool ScreenCastController::isWifiSerial(const QString &serial)
 {
     static const QRegularExpression pattern(QStringLiteral(R"(\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?):\d{1,5}\b)"));
