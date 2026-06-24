@@ -17,11 +17,203 @@ ApplicationWindow {
     readonly property int compactControlFontSize: 11
     readonly property int compactHorizontalSpacing: 6
     readonly property int compactVerticalSpacing: 4
+    property bool applyingPhoneConfig: false
+    property int currentPhoneIndex: 0
 
     ScreenCastController {
         id: screenCastController
 
-        onActiveSerialChanged: castView.serial = activeSerial
+        onActiveSerialChanged: {
+            phoneConfigModel.setProperty(window.currentPhoneIndex, "activeSerial", activeSerial)
+            castView.serial = screenCastController.activeSerial
+        }
+    }
+
+    ListModel {
+        id: phoneConfigModel
+
+        ListElement {
+            title: "手机 1"
+            selectedSerial: ""
+            activeSerial: ""
+            maxSize: 1080
+            bitRate: 16000000
+            wifiIp: ""
+            wifiPort: "5555"
+        }
+        ListElement {
+            title: "手机 2"
+            selectedSerial: ""
+            activeSerial: ""
+            maxSize: 1080
+            bitRate: 16000000
+            wifiIp: ""
+            wifiPort: "5555"
+        }
+        ListElement {
+            title: "手机 3"
+            selectedSerial: ""
+            activeSerial: ""
+            maxSize: 1080
+            bitRate: 16000000
+            wifiIp: ""
+            wifiPort: "5555"
+        }
+        ListElement {
+            title: "手机 4"
+            selectedSerial: ""
+            activeSerial: ""
+            maxSize: 1080
+            bitRate: 16000000
+            wifiIp: ""
+            wifiPort: "5555"
+        }
+        ListElement {
+            title: "手机 5"
+            selectedSerial: ""
+            activeSerial: ""
+            maxSize: 1080
+            bitRate: 16000000
+            wifiIp: ""
+            wifiPort: "5555"
+        }
+    }
+
+    /**
+     * @brief 判断配置索引是否位于 5 个手机槽内。
+     * @param index 待检查的配置索引。
+     * @returns true 表示可以安全读写 phoneConfigModel。
+     */
+    function isValidPhoneIndex(index) {
+        return index >= 0 && index < phoneConfigModel.count
+    }
+
+    /**
+     * @brief 将当前控制器状态保存到正在编辑的手机配置。
+     *
+     * 切换 tab 前先落盘当前输入，避免用户在多个手机之间切换时丢失 WiFi 地址、
+     * 码率或分辨率。运行日志不在这里保存，始终由同一个 ScreenCastController 共享。
+     */
+    function syncCurrentConfigFromController() {
+        if (!isValidPhoneIndex(window.currentPhoneIndex)) {
+            return
+        }
+
+        const config = phoneConfigModel.get(window.currentPhoneIndex)
+        const selectedSerial = screenCastController.selectedSerial
+        const activeSerial = screenCastController.activeSerial === selectedSerial
+                             ? screenCastController.activeSerial
+                             : config.activeSerial
+
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "selectedSerial", selectedSerial)
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "activeSerial", activeSerial)
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "maxSize", screenCastController.maxSize)
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "bitRate", screenCastController.bitRate)
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "wifiIp", screenCastController.wifiIp)
+        phoneConfigModel.setProperty(window.currentPhoneIndex, "wifiPort", screenCastController.wifiPort)
+    }
+
+    /**
+     * @brief 更新当前手机配置中的单个字段。
+     * @param role phoneConfigModel 中的字段名。
+     * @param value 需要保存的字段值。
+     */
+    function updateCurrentConfigProperty(role, value) {
+        if (window.applyingPhoneConfig || !isValidPhoneIndex(window.currentPhoneIndex)) {
+            return
+        }
+
+        phoneConfigModel.setProperty(window.currentPhoneIndex, role, value)
+    }
+
+    /**
+     * @brief 查找 ComboBox 中匹配文本的索引。
+     * @param combo 待查找的下拉框。
+     * @param text 目标文本。
+     * @returns 匹配索引；未找到时返回 -1。
+     */
+    function comboIndexOfText(combo, text) {
+        for (let index = 0; index < combo.count; ++index) {
+            if (combo.textAt(index) === text) {
+                return index
+            }
+        }
+
+        return -1
+    }
+
+    /**
+     * @brief 将设备下拉框移动到当前配置保存的序列号。
+     *
+     * 设备列表来自 ADB 刷新，可能晚于 tab 初始化；未找到时不强行覆盖配置，
+     * 避免用户保存的 WiFi ADB 地址被临时 USB 列表清空。
+     */
+    function reconcileDeviceComboForCurrentConfig() {
+        if (!isValidPhoneIndex(window.currentPhoneIndex)) {
+            return
+        }
+
+        const serial = phoneConfigModel.get(window.currentPhoneIndex).selectedSerial
+        const foundIndex = comboIndexOfText(deviceCombo, serial)
+        if (foundIndex >= 0) {
+            deviceCombo.currentIndex = foundIndex
+        } else if (deviceCombo.count > 0 && serial.length === 0) {
+            deviceCombo.currentIndex = 0
+            screenCastController.selectedSerial = deviceCombo.currentText
+            phoneConfigModel.setProperty(window.currentPhoneIndex, "selectedSerial", deviceCombo.currentText)
+        }
+    }
+
+    /**
+     * @brief 按指定字段值移动参数下拉框。
+     * @param combo 待更新的 ComboBox。
+     * @param value 目标 valueRole 值。
+     */
+    function setComboIndexByValue(combo, value) {
+        const foundIndex = combo.indexOfValue(value)
+        if (foundIndex >= 0) {
+            combo.currentIndex = foundIndex
+        }
+    }
+
+    /**
+     * @brief 把指定手机配置应用到共享投屏控制器。
+     * @param index 手机配置索引。
+     *
+     * 页面当前只渲染一个 ScreenCastItem，因此 tab 切换只切换控制器参数和后续操作目标；
+     * 真正多路投屏接入后，可继续用 activeSerial 字段决定左上画面显示哪一路。
+     */
+    function applyPhoneConfig(index) {
+        if (!isValidPhoneIndex(index)) {
+            return
+        }
+
+        const config = phoneConfigModel.get(index)
+        window.applyingPhoneConfig = true
+        screenCastController.selectedSerial = config.selectedSerial
+        screenCastController.maxSize = config.maxSize
+        screenCastController.bitRate = config.bitRate
+        screenCastController.wifiIp = config.wifiIp
+        screenCastController.wifiPort = config.wifiPort
+        setComboIndexByValue(resolutionCombo, config.maxSize)
+        setComboIndexByValue(bitRateCombo, config.bitRate)
+        reconcileDeviceComboForCurrentConfig()
+        castView.serial = screenCastController.activeSerial
+        window.applyingPhoneConfig = false
+    }
+
+    /**
+     * @brief 切换当前编辑的手机配置。
+     * @param index 新的配置索引。
+     */
+    function switchPhoneConfig(index) {
+        if (!isValidPhoneIndex(index) || index === window.currentPhoneIndex) {
+            return
+        }
+
+        syncCurrentConfigFromController()
+        window.currentPhoneIndex = index
+        applyPhoneConfig(index)
     }
 
     component CompactButton: Button {
@@ -164,6 +356,11 @@ ApplicationWindow {
                     }
 
                     onPositionChanged: mouse => {
+                        // 悬停移动不代表触控输入，避免未投屏时划过画面区域产生误导日志。
+                        if (mouse.buttons === Qt.NoButton) {
+                            return
+                        }
+
                         if ((mouse.buttons & Qt.RightButton) !== 0) {
                             mouse.accepted = true
                             return
@@ -231,11 +428,39 @@ ApplicationWindow {
                 anchors.margins: 14
                 spacing: window.compactVerticalSpacing
 
-                Label {
-                    text: qsTr("投屏设置")
-                    color: "#111827"
-                    font.pixelSize: 20
-                    font.bold: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Label {
+                        text: qsTr("投屏设置")
+                        color: "#111827"
+                        font.pixelSize: 20
+                        font.bold: true
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    TabBar {
+                        id: phoneConfigTabs
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 30
+                        currentIndex: window.currentPhoneIndex
+
+                        onCurrentIndexChanged: window.switchPhoneConfig(currentIndex)
+
+                        Repeater {
+                            model: phoneConfigModel
+
+                            TabButton {
+                                text: title
+                                implicitHeight: 28
+                                font.pixelSize: 11
+                                leftPadding: 8
+                                rightPadding: 8
+                            }
+                        }
+                    }
                 }
 
                 RowLayout {
@@ -247,15 +472,20 @@ ApplicationWindow {
 
                         Layout.fillWidth: true
                         model: screenCastController.devices
-                        onActivated: screenCastController.selectedSerial = currentText
+                        onActivated: {
+                            screenCastController.selectedSerial = currentText
+                            updateCurrentConfigProperty("selectedSerial", currentText)
+                        }
 
                         Connections {
                             target: screenCastController
                             function onDevicesChanged() {
-                                if (deviceCombo.count > 0) {
-                                    deviceCombo.currentIndex = 0
-                                    screenCastController.selectedSerial = deviceCombo.currentText
-                                }
+                                reconcileDeviceComboForCurrentConfig()
+                            }
+
+                            function onSelectedSerialChanged() {
+                                reconcileDeviceComboForCurrentConfig()
+                                updateCurrentConfigProperty("selectedSerial", screenCastController.selectedSerial)
                             }
                         }
                     }
@@ -284,7 +514,10 @@ ApplicationWindow {
                             { label: qsTr("原始分辨率"), value: 0 }
                         ]
                         currentIndex: 2
-                        onActivated: screenCastController.maxSize = currentValue
+                        onActivated: {
+                            screenCastController.maxSize = currentValue
+                            updateCurrentConfigProperty("maxSize", currentValue)
+                        }
                     }
 
                     CompactComboBox {
@@ -300,7 +533,10 @@ ApplicationWindow {
                             { label: qsTr("32 Mbps"), value: 32000000 }
                         ]
                         currentIndex: 1
-                        onActivated: screenCastController.bitRate = currentValue
+                        onActivated: {
+                            screenCastController.bitRate = currentValue
+                            updateCurrentConfigProperty("bitRate", currentValue)
+                        }
                     }
 
                     CompactButton {
@@ -336,7 +572,10 @@ ApplicationWindow {
                         text: screenCastController.wifiIp
                         placeholderText: qsTr("设备 IP")
                         selectByMouse: true
-                        onEditingFinished: screenCastController.wifiIp = text
+                        onEditingFinished: {
+                            screenCastController.wifiIp = text
+                            updateCurrentConfigProperty("wifiIp", screenCastController.wifiIp)
+                        }
                     }
 
                     CompactTextField {
@@ -345,7 +584,10 @@ ApplicationWindow {
                         placeholderText: qsTr("端口")
                         selectByMouse: true
                         inputMethodHints: Qt.ImhDigitsOnly
-                        onEditingFinished: screenCastController.wifiPort = text
+                        onEditingFinished: {
+                            screenCastController.wifiPort = text
+                            updateCurrentConfigProperty("wifiPort", screenCastController.wifiPort)
+                        }
                     }
                 }
 
@@ -509,8 +751,7 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        screenCastController.maxSize = resolutionCombo.currentValue
-        screenCastController.bitRate = bitRateCombo.currentValue
+        applyPhoneConfig(window.currentPhoneIndex)
         screenCastController.refreshDevices()
     }
 }

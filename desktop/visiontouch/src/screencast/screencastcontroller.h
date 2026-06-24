@@ -405,6 +405,16 @@ private:
      */
     void setDevices(const QStringList &devices);
     /**
+     * @brief 为必须经 USB 执行的 ADB 操作选择设备序列号。
+     * @param actionLabel 操作中文名称，用于状态提示和日志。
+     * @return 可用 USB 序列号；没有可用 USB 设备时返回空字符串。
+     *
+     * 获取 WiFi IP、开启 adbd/tcpip 和 USB 连接都必须走 USB 设备。若当前界面
+     * 选中的是 IP:port 形式的 WiFi ADB 地址，本函数会忽略它并回退到设备列表中的
+     * 第一个 USB 序列号，避免把无线地址传给 adb -s 执行 USB 前置命令。
+     */
+    QString selectedUsbSerialForAdb(const QString &actionLabel);
+    /**
      * @brief 判断序列号是否为 WiFi ADB 地址。
      * @param serial 待判断的设备序列号。
      * @return true 表示形如 IPv4:port 的 WiFi ADB 地址。

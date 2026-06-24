@@ -315,19 +315,8 @@ void ScreenCastController::refreshDevices()
  */
 void ScreenCastController::connectUsb()
 {
-    QString serial = m_selectedSerial.trimmed();
+    const QString serial = selectedUsbSerialForAdb(QStringLiteral("USB 连接"));
     if (serial.isEmpty()) {
-        for (const QString &candidate : m_devices) {
-            if (!isWifiSerial(candidate)) {
-                serial = candidate;
-                break;
-            }
-        }
-    }
-
-    if (serial.isEmpty()) {
-        setStatusText(QStringLiteral("未找到可用 USB 设备，请先刷新设备。"));
-        appendLog(QStringLiteral("USB 连接失败：设备列表为空。"));
         return;
     }
 
@@ -346,13 +335,12 @@ void ScreenCastController::getWifiIp()
         return;
     }
 
-    const QString serial = m_selectedSerial.trimmed();
+    const QString serial = selectedUsbSerialForAdb(QStringLiteral("获取 WiFi IP"));
     if (serial.isEmpty()) {
-        setStatusText(QStringLiteral("请先选择 USB 设备再获取 WiFi IP。"));
-        appendLog(QStringLiteral("获取 WiFi IP 失败：未选择 USB 设备。"));
         return;
     }
 
+    setSelectedSerial(serial);
     m_pendingCommand = PendingAdbCommand::GetWifiIp;
     setStatusText(QStringLiteral("正在读取设备 WiFi IP..."));
     appendLog(QStringLiteral("读取设备 WiFi IP，设备：%1").arg(serial));
@@ -370,13 +358,12 @@ void ScreenCastController::startAdbd()
         return;
     }
 
-    const QString serial = m_selectedSerial.trimmed();
+    const QString serial = selectedUsbSerialForAdb(QStringLiteral("开启 adbd"));
     if (serial.isEmpty()) {
-        setStatusText(QStringLiteral("请先选择 USB 设备再开启无线调试。"));
-        appendLog(QStringLiteral("开启无线调试失败：未选择 USB 设备。"));
         return;
     }
 
+    setSelectedSerial(serial);
     const QString port = m_wifiPort.trimmed().isEmpty() ? QStringLiteral("5555") : m_wifiPort.trimmed();
     m_pendingCommand = PendingAdbCommand::StartAdbd;
     setStatusText(QStringLiteral("正在开启设备无线调试端口..."));
@@ -514,6 +501,17 @@ void ScreenCastController::handleAdbResult(qsc::AdbProcess::ADB_EXEC_RESULT resu
     case PendingAdbCommand::ConnectWifi: {
         const QString port = m_wifiPort.trimmed().isEmpty() ? QStringLiteral("5555") : m_wifiPort.trimmed();
         const QString serial = QStringLiteral("%1:%2").arg(m_wifiIp.trimmed(), port);
+        const QString output = m_adb.getStdOut().trimmed();
+        const QString errorOutput = m_adb.getErrorOut().trimmed();
+        const QString connectText = output.isEmpty() ? errorOutput : output;
+        const bool connected = output.contains(QStringLiteral("connected to"), Qt::CaseInsensitive)
+            || output.contains(QStringLiteral("already connected to"), Qt::CaseInsensitive);
+        if (!connected) {
+            setStatusText(QStringLiteral("WiFi ADB 连接失败。"));
+            appendLog(QStringLiteral("WiFi ADB 连接失败：%1").arg(connectText.isEmpty() ? QStringLiteral("ADB 未返回连接结果。") : connectText));
+            break;
+        }
+
         setSelectedSerial(serial);
         appendLog(QStringLiteral("WiFi ADB 已连接，准备启动投屏：%1").arg(serial));
         startMirror(serial);
@@ -659,7 +657,7 @@ qsc::DeviceParams ScreenCastController::buildDeviceParams(const QString &serial)
     params.maxSize = static_cast<quint16>(m_maxSize);
     params.bitRate = static_cast<quint32>(m_bitRate);
     params.maxFps = 60;
-    params.useReverse = true;
+    params.useReverse = !isWifiSerial(serial);
     params.display = true;
     params.renderExpiredFrames = false;
     params.closeScreen = false;
@@ -746,6 +744,43 @@ void ScreenCastController::setDevices(const QStringList &devices)
     if (!m_devices.contains(m_selectedSerial)) {
         setSelectedSerial(m_devices.isEmpty() ? QString() : m_devices.first());
     }
+}
+
+/**
+ * @brief 为 USB 前置 ADB 命令选择 USB 设备。
+ * @param actionLabel 操作名称，用于日志和界面状态。
+ * @return 可用于 adb -s 的 USB 序列号；没有可用 USB 设备时为空。
+ *
+ * 多手机配置会保存 USB 序列号和 WiFi ADB 地址。获取 IP、adb tcpip 和 USB 连接
+ * 必须使用 USB 序列号，如果当前选中的是 IP:port，会记录原因并从设备列表中回退查找。
+ */
+QString ScreenCastController::selectedUsbSerialForAdb(const QString &actionLabel)
+{
+    QString serial = m_selectedSerial.trimmed();
+    const bool selectedWifiSerial = isWifiSerial(serial);
+    if (selectedWifiSerial) {
+        appendLog(QStringLiteral("%1忽略当前 WiFi ADB 地址：%2。").arg(actionLabel, serial));
+        serial.clear();
+    }
+
+    if (serial.isEmpty()) {
+        for (const QString &candidate : m_devices) {
+            if (!isWifiSerial(candidate)) {
+                serial = candidate;
+                break;
+            }
+        }
+    }
+
+    if (serial.isEmpty()) {
+        setStatusText(QStringLiteral("未找到可用 USB 设备，请先刷新设备。"));
+        appendLog(selectedWifiSerial
+                      ? QStringLiteral("%1失败：当前选择为 WiFi ADB 地址，设备列表中没有可用 USB 设备。").arg(actionLabel)
+                      : QStringLiteral("%1失败：设备列表中没有可用 USB 设备。").arg(actionLabel));
+        return QString();
+    }
+
+    return serial;
 }
 
 /**
