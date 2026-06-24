@@ -122,6 +122,30 @@ void ScreenCastController::setMaxSize(int maxSize)
     m_maxSize = maxSize;
     emit maxSizeChanged();
     appendLog(QStringLiteral("投屏分辨率已切换：%1").arg(maxSize == 0 ? QStringLiteral("原始") : QString::number(maxSize)));
+
+    if (!m_activeSerial.isEmpty()) {
+        restartMirrorForSettings(m_activeSerial, QStringLiteral("分辨率"));
+    }
+}
+
+int ScreenCastController::bitRate() const
+{
+    return m_bitRate;
+}
+
+void ScreenCastController::setBitRate(int bitRate)
+{
+    if (bitRate <= 0 || m_bitRate == bitRate) {
+        return;
+    }
+
+    m_bitRate = bitRate;
+    emit bitRateChanged();
+    appendLog(QStringLiteral("投屏码率已切换：%1 Mbps").arg(m_bitRate / 1000000));
+
+    if (!m_activeSerial.isEmpty()) {
+        restartMirrorForSettings(m_activeSerial, QStringLiteral("码率"));
+    }
 }
 
 int ScreenCastController::captureOrientation() const
@@ -398,18 +422,26 @@ void ScreenCastController::startMirror(const QString &serial)
         qsc::IDeviceManage::getInstance().disconnectDevice(m_activeSerial);
     }
 
-    appendLog(QStringLiteral("启动投屏，设备：%1，分辨率：%2").arg(serial).arg(m_maxSize == 0 ? QStringLiteral("原始") : QString::number(m_maxSize)));
+    appendLog(QStringLiteral("启动投屏，设备：%1，分辨率：%2，码率：%3 Mbps")
+                  .arg(serial)
+                  .arg(m_maxSize == 0 ? QStringLiteral("原始") : QString::number(m_maxSize))
+                  .arg(m_bitRate / 1000000));
     setStatusText(QStringLiteral("正在启动投屏..."));
     qsc::IDeviceManage::getInstance().connectDevice(buildDeviceParams(serial));
 }
 
 void ScreenCastController::restartMirrorForOrientation(QString serial, const QString &label)
 {
+    restartMirrorForSettings(serial, QStringLiteral("方向：%1").arg(label));
+}
+
+void ScreenCastController::restartMirrorForSettings(QString serial, const QString &reason)
+{
     if (serial.trimmed().isEmpty()) {
         return;
     }
 
-    appendLog(QStringLiteral("投屏方向变更需要重启，设备：%1，方向：%2").arg(serial, label));
+    appendLog(QStringLiteral("投屏采集参数变更需要重启，设备：%1，原因：%2").arg(serial, reason));
     qsc::IDeviceManage::getInstance().disconnectDevice(serial);
     startMirror(serial);
 }
@@ -436,7 +468,7 @@ qsc::DeviceParams ScreenCastController::buildDeviceParams(const QString &serial)
     params.serial = serial;
     params.serverLocalPath = applicationFilePath(QStringLiteral("scrcpy-server"));
     params.maxSize = static_cast<quint16>(m_maxSize);
-    params.bitRate = 8000000;
+    params.bitRate = static_cast<quint32>(m_bitRate);
     params.maxFps = 60;
     params.useReverse = true;
     params.display = true;

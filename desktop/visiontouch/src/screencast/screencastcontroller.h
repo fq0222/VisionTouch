@@ -20,6 +20,7 @@ class ScreenCastController : public QObject
     Q_PROPERTY(QString selectedSerial READ selectedSerial WRITE setSelectedSerial NOTIFY selectedSerialChanged)
     Q_PROPERTY(QString activeSerial READ activeSerial NOTIFY activeSerialChanged)
     Q_PROPERTY(int maxSize READ maxSize WRITE setMaxSize NOTIFY maxSizeChanged)
+    Q_PROPERTY(int bitRate READ bitRate WRITE setBitRate NOTIFY bitRateChanged)
     Q_PROPERTY(int captureOrientation READ captureOrientation NOTIFY captureOrientationChanged)
     Q_PROPERTY(QString wifiIp READ wifiIp WRITE setWifiIp NOTIFY wifiIpChanged)
     Q_PROPERTY(QString wifiPort READ wifiPort WRITE setWifiPort NOTIFY wifiPortChanged)
@@ -39,6 +40,9 @@ public:
 
     int maxSize() const;
     void setMaxSize(int maxSize);
+
+    int bitRate() const;
+    void setBitRate(int bitRate);
 
     /**
      * @brief 当前 scrcpy 采集方向。
@@ -83,6 +87,7 @@ signals:
     void selectedSerialChanged();
     void activeSerialChanged();
     void maxSizeChanged();
+    void bitRateChanged();
     void captureOrientationChanged();
     void wifiIpChanged();
     void wifiPortChanged();
@@ -109,6 +114,15 @@ private:
      */
     void restartMirrorForOrientation(QString serial, const QString &label);
     /**
+     * @brief 为 scrcpy 采集参数变更重启当前投屏。
+     * @param serial 当前活动设备序列号。
+     * @param reason 用于日志展示的参数变更原因。
+     *
+     * 分辨率、方向等参数属于 scrcpy server 启动参数，运行中修改后必须重启投屏，
+     * 否则界面选项已经变化但实际画面仍沿用旧采集配置。
+     */
+    void restartMirrorForSettings(QString serial, const QString &reason);
+    /**
      * @brief 更新采集方向，并在已连接时让新参数立即生效。
      * @param orientation scrcpy 支持的方向角度，当前页面使用 0 和 90。
      * @param label 用于界面日志的中文方向名称。
@@ -127,7 +141,8 @@ private:
     QStringList m_devices;
     QString m_selectedSerial;
     QString m_activeSerial;
-    int m_maxSize = 720;
+    int m_maxSize = 1080;
+    int m_bitRate = 16000000;
     int m_captureOrientation = 0;
     QString m_wifiIp;
     QString m_wifiPort = QStringLiteral("5555");

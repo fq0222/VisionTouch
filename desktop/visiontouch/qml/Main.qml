@@ -13,11 +13,112 @@ ApplicationWindow {
     visible: true
     title: qsTr("VisionTouch 投屏控制")
     color: "#f6f7fb"
+    readonly property int compactControlHeight: 22
+    readonly property int compactControlFontSize: 11
+    readonly property int compactHorizontalSpacing: 6
+    readonly property int compactVerticalSpacing: 4
 
     ScreenCastController {
         id: screenCastController
 
         onActiveSerialChanged: castView.serial = activeSerial
+    }
+
+    component CompactButton: Button {
+        id: compactButton
+
+        Layout.minimumHeight: window.compactControlHeight
+        Layout.preferredHeight: window.compactControlHeight
+        Layout.maximumHeight: window.compactControlHeight
+        implicitHeight: window.compactControlHeight
+        leftPadding: 8
+        rightPadding: 8
+        topPadding: 0
+        bottomPadding: 0
+        font.pixelSize: window.compactControlFontSize
+
+        contentItem: Text {
+            text: compactButton.text
+            color: compactButton.enabled ? "#111827" : "#9ca3af"
+            font: compactButton.font
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+
+        background: Rectangle {
+            implicitHeight: window.compactControlHeight
+            radius: 2
+            color: compactButton.down ? "#e5e7eb" : compactButton.hovered ? "#f9fafb" : "#ffffff"
+            border.color: compactButton.activeFocus ? "#2563eb" : "#bfc5cf"
+        }
+    }
+
+    component CompactTextField: TextField {
+        id: compactTextField
+
+        Layout.minimumHeight: window.compactControlHeight
+        Layout.preferredHeight: window.compactControlHeight
+        Layout.maximumHeight: window.compactControlHeight
+        implicitHeight: window.compactControlHeight
+        leftPadding: 5
+        rightPadding: 5
+        topPadding: 0
+        bottomPadding: 0
+        verticalAlignment: TextInput.AlignVCenter
+        font.pixelSize: window.compactControlFontSize
+        color: "#111827"
+        placeholderTextColor: "#6b7280"
+
+        background: Rectangle {
+            implicitHeight: window.compactControlHeight
+            radius: 1
+            color: "#ffffff"
+            border.color: compactTextField.activeFocus ? "#2563eb" : "#aeb4bf"
+        }
+    }
+
+    component CompactComboBox: ComboBox {
+        id: compactComboBox
+
+        Layout.minimumHeight: window.compactControlHeight
+        Layout.preferredHeight: window.compactControlHeight
+        Layout.maximumHeight: window.compactControlHeight
+        implicitHeight: window.compactControlHeight
+        leftPadding: 5
+        rightPadding: 18
+        topPadding: 0
+        bottomPadding: 0
+        font.pixelSize: window.compactControlFontSize
+
+        contentItem: Text {
+            leftPadding: compactComboBox.leftPadding
+            rightPadding: compactComboBox.rightPadding
+            text: compactComboBox.displayText
+            color: compactComboBox.enabled ? "#111827" : "#9ca3af"
+            font: compactComboBox.font
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+
+        indicator: Text {
+            x: compactComboBox.width - width - 5
+            y: 0
+            width: 12
+            height: compactComboBox.height
+            text: "▾"
+            color: "#374151"
+            font.pixelSize: 10
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        background: Rectangle {
+            implicitHeight: window.compactControlHeight
+            radius: 1
+            color: "#ffffff"
+            border.color: compactComboBox.activeFocus ? "#2563eb" : "#aeb4bf"
+        }
     }
 
     GridLayout {
@@ -127,29 +228,21 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
-                spacing: 12
+                anchors.margins: 14
+                spacing: window.compactVerticalSpacing
 
                 Label {
                     text: qsTr("投屏设置")
                     color: "#111827"
-                    font.pixelSize: 22
+                    font.pixelSize: 20
                     font.bold: true
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    text: screenCastController.statusText
-                    color: "#2563eb"
-                    wrapMode: Text.WordWrap
-                    font.pixelSize: 14
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: window.compactHorizontalSpacing
 
-                    ComboBox {
+                    CompactComboBox {
                         id: deviceCombo
 
                         Layout.fillWidth: true
@@ -167,7 +260,7 @@ ApplicationWindow {
                         }
                     }
 
-                    Button {
+                    CompactButton {
                         text: qsTr("刷新设备")
                         onClicked: screenCastController.refreshDevices()
                     }
@@ -175,9 +268,9 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: window.compactHorizontalSpacing
 
-                    ComboBox {
+                    CompactComboBox {
                         id: resolutionCombo
 
                         Layout.fillWidth: true
@@ -190,16 +283,32 @@ ApplicationWindow {
                             { label: qsTr("1280p"), value: 1280 },
                             { label: qsTr("原始分辨率"), value: 0 }
                         ]
-                        currentIndex: 1
+                        currentIndex: 2
                         onActivated: screenCastController.maxSize = currentValue
                     }
 
-                    Button {
+                    CompactComboBox {
+                        id: bitRateCombo
+
+                        Layout.preferredWidth: 92
+                        textRole: "label"
+                        valueRole: "value"
+                        model: [
+                            { label: qsTr("8 Mbps"), value: 8000000 },
+                            { label: qsTr("16 Mbps"), value: 16000000 },
+                            { label: qsTr("24 Mbps"), value: 24000000 },
+                            { label: qsTr("32 Mbps"), value: 32000000 }
+                        ]
+                        currentIndex: 1
+                        onActivated: screenCastController.bitRate = currentValue
+                    }
+
+                    CompactButton {
                         text: qsTr("USB 连接")
                         onClicked: screenCastController.connectUsb()
                     }
 
-                    Button {
+                    CompactButton {
                         text: qsTr("停止")
                         onClicked: screenCastController.stopMirror()
                     }
@@ -214,15 +323,15 @@ ApplicationWindow {
                 Label {
                     text: qsTr("WiFi 连接")
                     color: "#374151"
-                    font.pixelSize: 16
+                    font.pixelSize: 13
                     font.bold: true
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: window.compactHorizontalSpacing
 
-                    TextField {
+                    CompactTextField {
                         Layout.fillWidth: true
                         text: screenCastController.wifiIp
                         placeholderText: qsTr("设备 IP")
@@ -230,7 +339,7 @@ ApplicationWindow {
                         onEditingFinished: screenCastController.wifiIp = text
                     }
 
-                    TextField {
+                    CompactTextField {
                         Layout.preferredWidth: 96
                         text: screenCastController.wifiPort
                         placeholderText: qsTr("端口")
@@ -242,21 +351,21 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: window.compactHorizontalSpacing
 
-                    Button {
+                    CompactButton {
                         Layout.fillWidth: true
                         text: qsTr("获取 IP")
                         onClicked: screenCastController.getWifiIp()
                     }
 
-                    Button {
+                    CompactButton {
                         Layout.fillWidth: true
                         text: qsTr("开启 adbd")
                         onClicked: screenCastController.startAdbd()
                     }
 
-                    Button {
+                    CompactButton {
                         Layout.fillWidth: true
                         text: qsTr("WiFi 连接")
                         onClicked: screenCastController.connectWifi()
@@ -266,7 +375,7 @@ ApplicationWindow {
                 Label {
                     text: qsTr("运行日志")
                     color: "#374151"
-                    font.pixelSize: 16
+                    font.pixelSize: 13
                     font.bold: true
                 }
 
@@ -401,6 +510,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         screenCastController.maxSize = resolutionCombo.currentValue
+        screenCastController.bitRate = bitRateCombo.currentValue
         screenCastController.refreshDevices()
     }
 }

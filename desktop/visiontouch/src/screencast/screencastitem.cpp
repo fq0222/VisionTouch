@@ -70,6 +70,7 @@ bool ScreenCastItem::connected() const
 void ScreenCastItem::paint(QPainter *painter)
 {
     painter->fillRect(boundingRect(), QColor(QStringLiteral("#0f172a")));
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     QImage frameCopy;
     {
@@ -291,9 +292,11 @@ QRectF ScreenCastItem::currentFrameRect(const QSize &frameSize) const
         return boundingRect();
     }
 
-    const QSizeF targetSize = frameSize.scaled(boundingRect().size().toSize(), Qt::KeepAspectRatio);
-    return QRectF((width() - targetSize.width()) / 2.0,
-                  (height() - targetSize.height()) / 2.0,
+    const QSize targetSize = frameSize.scaled(QSize(qMax(1, qFloor(width())),
+                                                qMax(1, qFloor(height()))),
+                                              Qt::KeepAspectRatio);
+    return QRectF(qRound((width() - targetSize.width()) / 2.0),
+                  qRound((height() - targetSize.height()) / 2.0),
                   targetSize.width(),
                   targetSize.height());
 }
