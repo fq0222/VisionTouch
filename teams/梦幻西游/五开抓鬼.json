@@ -1,0 +1,21 @@
+{
+  "teamId": "mhxy_catch_ghost_team_1",
+  "name": "五开抓鬼",
+  "game": "梦幻西游",
+  "mode": "leaderFollower",
+  "members": [
+    {
+      "deviceSlot": 1,
+      "teamRole": "leader",
+      "script": "抓鬼_队长.json"
+    },
+    {
+      "deviceSlot": 2,
+      "teamRole": "member",
+      "script": "战斗辅助_队员.json"
+    }
+  ],
+  "failurePolicy": {
+    "waitingManualScope": "device"
+  }
+}

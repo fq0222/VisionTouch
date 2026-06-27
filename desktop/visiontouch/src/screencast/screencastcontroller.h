@@ -5,6 +5,7 @@
 
 #include "QtScrcpyCore.h"
 #include "adbprocess.h"
+#include "../script/frame/multideviceframecollector.h"
 
 /**
  * @brief QML 投屏控制门面。
@@ -24,6 +25,13 @@ class ScreenCastController : public QObject
      * WiFi ADB 地址。页面层只应展示和选择，不应自行解析 ADB 输出。
      */
     Q_PROPERTY(QStringList devices READ devices NOTIFY devicesChanged)
+    /**
+     * @property connectedSerials
+     * @brief 当前保持 QtScrcpy 视频连接的全部设备序列号。
+     *
+     * 与 activeSerial 不同，该列表包含后台持续供脚本识别取帧的所有手机。
+     */
+    Q_PROPERTY(QStringList connectedSerials READ connectedSerials NOTIFY connectedSerialsChanged)
     /**
      * @property selectedSerial
      * @brief 当前界面选中的设备序列号。
@@ -118,6 +126,7 @@ public:
      * @return 设备序列号列表。
      */
     QStringList devices() const;
+    QStringList connectedSerials() const;
     /**
      * @brief 获取当前选中设备序列号。
      * @return 当前选中设备，可能为空。
@@ -268,6 +277,10 @@ signals:
      * @brief 设备列表变化信号。
      */
     void devicesChanged();
+    /**
+     * @brief 多设备投屏连接集合变化信号。
+     */
+    void connectedSerialsChanged();
     /**
      * @brief 当前选中设备变化信号。
      */
@@ -421,12 +434,16 @@ private:
      */
     static bool isWifiSerial(const QString &serial);
 
+    ///< 为所有已连接设备持续写入脚本识别帧，不依赖当前可视投屏项。
+    vt::script::MultiDeviceFrameCollector m_frameCollector;
     ///< ADB 子进程封装，负责执行 devices、tcpip、connect 等命令。
     qsc::AdbProcess m_adb;
     ///< 当前等待处理的 ADB 命令类型。
     PendingAdbCommand m_pendingCommand = PendingAdbCommand::None;
     ///< 最近一次刷新得到的设备序列号列表。
     QStringList m_devices;
+    ///< 当前保持视频流连接并持续供脚本取帧的设备序列号。
+    QStringList m_connectedSerials;
     ///< 当前 UI 选中的设备序列号。
     QString m_selectedSerial;
     ///< 当前已成功启动投屏的设备序列号。

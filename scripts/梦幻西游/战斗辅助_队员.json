@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "scriptId": "mhxy_battle_assist_member",
+  "game": "梦幻西游",
+  "task": "战斗辅助",
+  "name": "战斗辅助_队员",
+  "resolution": {
+    "supported": ["1080p", "720p"],
+    "default": "1080p"
+  },
+  "defaultFailure": {
+    "retry": 1,
+    "intervalMs": 500,
+    "then": {
+      "type": "manualIntervention",
+      "message": "队员辅助识别失败，请人工处理。"
+    }
+  },
+  "steps": [
+    {
+      "id": "wait_leader_battle",
+      "label": "等待队长进入战斗",
+      "waitEvent": {
+        "name": "leaderEnteredBattle",
+        "timeoutMs": 300000
+      },
+      "onFound": {
+        "next": "detect_battle_ui"
+      }
+    },
+    {
+      "id": "detect_battle_ui",
+      "label": "检测战斗界面",
+      "recognize": {
+        "type": "findMultiColor",
+        "region": [0, 0, 1080, 2400],
+        "firstColor": "FFFFFF",
+        "offsetColorText": "2|0|FFFFFF,-6|1|FFFFFF",
+        "similarity": 0.95
+      },
+      "onFound": {
+        "setState": {
+          "roleState": "inBattle",
+          "taskCompleted": false
+        }
+      }
+    }
+  ]
+}

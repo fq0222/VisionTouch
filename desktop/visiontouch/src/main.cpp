@@ -3,6 +3,7 @@
 #include <QQmlApplicationEngine>
 #include <QtQml/qqml.h>
 
+#include "script/gamescriptcontroller.h"
 #include "screencast/screencastcontroller.h"
 #include "screencast/screencastitem.h"
 
@@ -14,6 +15,7 @@ int main(int argc, char *argv[])
 
     qmlRegisterType<ScreenCastController>("VisionTouch.ScreenCast", 1, 0, "ScreenCastController");
     qmlRegisterType<ScreenCastItem>("VisionTouch.ScreenCast", 1, 0, "ScreenCastItem");
+    qmlRegisterType<GameScriptController>("VisionTouch.Script", 1, 0, "GameScriptController");
 
     QQmlApplicationEngine engine;
     QObject::connect(

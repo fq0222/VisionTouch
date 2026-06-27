@@ -23,5 +23,38 @@
       "name": "qt-mingw-debug",
       "configurePreset": "qt-mingw-debug"
     }
+  ],
+  "testPresets": [
+    {
+      "name": "qt-mingw-debug",
+      "configurePreset": "qt-mingw-debug",
+      "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      },
+      "environment": {
+        "PATH": "${sourceDir}/out/build/qt-mingw-debug/desktop/visiontouch;E:/Program/QTCore/6.11.1/mingw_64/bin;E:/Program/QTCore/Tools/mingw1310_64/bin;$penv{PATH}"
+      }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "qt-mingw-debug",
+      "displayName": "Qt 6.11 MinGW Debug 完整验证",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "qt-mingw-debug"
+        },
+        {
+          "type": "build",
+          "name": "qt-mingw-debug"
+        },
+        {
+          "type": "test",
+          "name": "qt-mingw-debug"
+        }
+      ]
+    }
   ]
 }

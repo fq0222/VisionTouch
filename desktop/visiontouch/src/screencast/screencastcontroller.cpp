@@ -117,6 +117,11 @@ QStringList ScreenCastController::devices() const
     return m_devices;
 }
 
+QStringList ScreenCastController::connectedSerials() const
+{
+    return m_connectedSerials;
+}
+
 /**
  * @brief 获取当前选中的设备序列号。
  * @return USB 序列号、WiFi ADB 地址或空字符串。
@@ -174,8 +179,10 @@ void ScreenCastController::setMaxSize(int maxSize)
     emit maxSizeChanged();
     appendLog(QStringLiteral("投屏分辨率已切换：%1").arg(maxSize == 0 ? QStringLiteral("原始") : QString::number(maxSize)));
 
-    if (!m_activeSerial.isEmpty()) {
-        restartMirrorForSettings(m_activeSerial, QStringLiteral("分辨率"));
+    const QString targetSerial =
+        m_connectedSerials.contains(m_selectedSerial) ? m_selectedSerial : m_activeSerial;
+    if (!targetSerial.isEmpty()) {
+        restartMirrorForSettings(targetSerial, QStringLiteral("分辨率"));
     }
 }
 
@@ -204,8 +211,10 @@ void ScreenCastController::setBitRate(int bitRate)
     emit bitRateChanged();
     appendLog(QStringLiteral("投屏码率已切换：%1 Mbps").arg(m_bitRate / 1000000));
 
-    if (!m_activeSerial.isEmpty()) {
-        restartMirrorForSettings(m_activeSerial, QStringLiteral("码率"));
+    const QString targetSerial =
+        m_connectedSerials.contains(m_selectedSerial) ? m_selectedSerial : m_activeSerial;
+    if (!targetSerial.isEmpty()) {
+        restartMirrorForSettings(targetSerial, QStringLiteral("码率"));
     }
 }
 
@@ -403,13 +412,15 @@ void ScreenCastController::connectWifi()
  */
 void ScreenCastController::stopMirror()
 {
-    if (m_activeSerial.isEmpty()) {
+    const QString targetSerial =
+        m_connectedSerials.contains(m_selectedSerial) ? m_selectedSerial : m_activeSerial;
+    if (targetSerial.isEmpty()) {
         setStatusText(QStringLiteral("当前没有正在投屏的设备。"));
         return;
     }
 
-    appendLog(QStringLiteral("停止投屏，设备：%1").arg(m_activeSerial));
-    qsc::IDeviceManage::getInstance().disconnectDevice(m_activeSerial);
+    appendLog(QStringLiteral("停止投屏，设备：%1").arg(targetSerial));
+    qsc::IDeviceManage::getInstance().disconnectDevice(targetSerial);
 }
 
 /**
@@ -541,6 +552,10 @@ void ScreenCastController::handleDeviceConnected(bool success, const QString &se
 
     m_activeSerial = serial;
     emit activeSerialChanged();
+    if (!m_connectedSerials.contains(serial)) {
+        m_connectedSerials.append(serial);
+        emit connectedSerialsChanged();
+    }
     setStatusText(QStringLiteral("投屏已连接。"));
     appendLog(QStringLiteral("设备已连接：%1，名称：%2，画面尺寸：%3x%4")
                   .arg(serial, deviceName)
@@ -557,6 +572,9 @@ void ScreenCastController::handleDeviceConnected(bool success, const QString &se
 void ScreenCastController::handleDeviceDisconnected(const QString &serial)
 {
     appendLog(QStringLiteral("设备已断开：%1").arg(serial));
+    if (m_connectedSerials.removeAll(serial) > 0) {
+        emit connectedSerialsChanged();
+    }
     if (m_activeSerial == serial) {
         m_activeSerial.clear();
         emit activeSerialChanged();
@@ -569,7 +587,7 @@ void ScreenCastController::handleDeviceDisconnected(const QString &serial)
  * @param serial USB 序列号或 WiFi ADB 地址。
  *
  * 该函数会检查 scrcpy-server 是否存在，并使用当前分辨率、码率和方向构建设备参数。
- * 如果已有其他设备正在投屏，会先断开旧设备以保持当前页面只管理一个活动投屏。
+ * 已连接的其他设备会继续采集帧；activeSerial 只决定当前页面显示哪一路。
  */
 void ScreenCastController::startMirror(const QString &serial)
 {
@@ -578,10 +596,6 @@ void ScreenCastController::startMirror(const QString &serial)
         setStatusText(QStringLiteral("scrcpy-server 文件不存在，请先完成构建。"));
         appendLog(QStringLiteral("投屏启动失败：缺少 server 文件，路径：%1").arg(serverPath));
         return;
-    }
-
-    if (!m_activeSerial.isEmpty() && m_activeSerial != serial) {
-        qsc::IDeviceManage::getInstance().disconnectDevice(m_activeSerial);
     }
 
     appendLog(QStringLiteral("启动投屏，设备：%1，分辨率：%2，码率：%3 Mbps")
@@ -636,8 +650,10 @@ void ScreenCastController::setCaptureOrientation(int orientation, const QString 
     emit captureOrientationChanged();
     appendLog(QStringLiteral("投屏方向切换为%1。").arg(label));
 
-    if (!m_activeSerial.isEmpty()) {
-        restartMirrorForOrientation(m_activeSerial, label);
+    const QString targetSerial =
+        m_connectedSerials.contains(m_selectedSerial) ? m_selectedSerial : m_activeSerial;
+    if (!targetSerial.isEmpty()) {
+        restartMirrorForOrientation(targetSerial, label);
     }
 }
 

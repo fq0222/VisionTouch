@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import VisionTouch.ScreenCast
+import VisionTouch.Script
 
 ApplicationWindow {
     id: window
@@ -23,10 +24,12 @@ ApplicationWindow {
     ScreenCastController {
         id: screenCastController
 
-        onActiveSerialChanged: {
-            phoneConfigModel.setProperty(window.currentPhoneIndex, "activeSerial", activeSerial)
-            castView.serial = screenCastController.activeSerial
-        }
+        onActiveSerialChanged: window.syncPhoneConnections()
+        onConnectedSerialsChanged: window.syncPhoneConnections()
+    }
+
+    GameScriptController {
+        id: gameScriptController
     }
 
     ListModel {
@@ -101,9 +104,9 @@ ApplicationWindow {
 
         const config = phoneConfigModel.get(window.currentPhoneIndex)
         const selectedSerial = screenCastController.selectedSerial
-        const activeSerial = screenCastController.activeSerial === selectedSerial
-                             ? screenCastController.activeSerial
-                             : config.activeSerial
+        const activeSerial = screenCastController.connectedSerials.indexOf(selectedSerial) >= 0
+                             ? selectedSerial
+                             : ""
 
         phoneConfigModel.setProperty(window.currentPhoneIndex, "selectedSerial", selectedSerial)
         phoneConfigModel.setProperty(window.currentPhoneIndex, "activeSerial", activeSerial)
@@ -124,6 +127,27 @@ ApplicationWindow {
         }
 
         phoneConfigModel.setProperty(window.currentPhoneIndex, role, value)
+    }
+
+    /**
+     * @brief 按设备序列号同步五个手机槽位的连接和脚本绑定。
+     *
+     * 设备连接回调可能晚于 tab 切换，因此不能把回调结果直接写入 currentPhoneIndex；
+     * 必须使用每个槽位保存的 selectedSerial 与 connectedSerials 做稳定匹配。
+     */
+    function syncPhoneConnections() {
+        for (let index = 0; index < phoneConfigModel.count; ++index) {
+            const config = phoneConfigModel.get(index)
+            const serial = screenCastController.connectedSerials.indexOf(config.selectedSerial) >= 0
+                           ? config.selectedSerial
+                           : ""
+            phoneConfigModel.setProperty(index, "activeSerial", serial)
+            gameScriptController.setDeviceSerial(index + 1, serial)
+        }
+
+        if (isValidPhoneIndex(window.currentPhoneIndex)) {
+            castView.serial = phoneConfigModel.get(window.currentPhoneIndex).activeSerial
+        }
     }
 
     /**
@@ -198,7 +222,7 @@ ApplicationWindow {
         setComboIndexByValue(resolutionCombo, config.maxSize)
         setComboIndexByValue(bitRateCombo, config.bitRate)
         reconcileDeviceComboForCurrentConfig()
-        castView.serial = screenCastController.activeSerial
+        castView.serial = config.activeSerial
         window.applyingPhoneConfig = false
     }
 
@@ -403,8 +427,8 @@ ApplicationWindow {
                 anchors.top: parent.top
                 anchors.margins: 14
                 padding: 6
-                text: screenCastController.activeSerial.length > 0
-                      ? qsTr("投屏中：%1").arg(screenCastController.activeSerial)
+                text: phoneConfigModel.get(window.currentPhoneIndex).activeSerial.length > 0
+                      ? qsTr("投屏中：%1").arg(phoneConfigModel.get(window.currentPhoneIndex).activeSerial)
                       : qsTr("左上：投屏画面")
                 color: "#e5e7eb"
                 background: Rectangle {
@@ -692,24 +716,114 @@ ApplicationWindow {
             border.color: "#e5e7eb"
 
             ColumnLayout {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 48, 420)
-                spacing: 8
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: window.compactVerticalSpacing
 
                 Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("左下：后续功能预留")
+                    Layout.fillWidth: true
+                    text: qsTr("脚本控制")
                     color: "#111827"
                     font.pixelSize: 20
                     font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: window.compactHorizontalSpacing
+
+                    CompactComboBox {
+                        id: taskPlanCombo
+
+                        Layout.fillWidth: true
+                        model: gameScriptController.taskOptions
+                        textRole: "displayName"
+                        currentIndex: gameScriptController.selectedTaskIndex
+                        onActivated: gameScriptController.selectedTaskIndex = currentIndex
+                    }
+
+                    ToolButton {
+                        Layout.minimumWidth: window.compactControlHeight
+                        Layout.preferredWidth: window.compactControlHeight
+                        Layout.maximumWidth: window.compactControlHeight
+                        Layout.minimumHeight: window.compactControlHeight
+                        Layout.preferredHeight: window.compactControlHeight
+                        Layout.maximumHeight: window.compactControlHeight
+                        text: "\u21bb"
+                        font.pixelSize: 15
+                        Accessible.name: qsTr("刷新任务列表")
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("刷新任务列表")
+                        onClicked: gameScriptController.refreshTaskOptions()
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 4
+                    columnSpacing: window.compactHorizontalSpacing
+                    rowSpacing: window.compactVerticalSpacing
+
+                    CompactButton {
+                        Layout.fillWidth: true
+                        text: qsTr("加载任务")
+                        enabled: gameScriptController.selectedTaskIndex >= 0
+                        onClicked: gameScriptController.loadSelectedTask()
+                    }
+
+                    CompactButton {
+                        Layout.fillWidth: true
+                        text: qsTr("启动")
+                        enabled: gameScriptController.taskLoaded
+                        onClicked: gameScriptController.start()
+                    }
+
+                    CompactButton {
+                        Layout.fillWidth: true
+                        text: qsTr("暂停")
+                        enabled: gameScriptController.taskLoaded
+                        onClicked: gameScriptController.pause()
+                    }
+
+                    CompactButton {
+                        Layout.fillWidth: true
+                        text: qsTr("停止")
+                        enabled: gameScriptController.taskLoaded
+                        onClicked: gameScriptController.stop()
+                    }
                 }
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("后续可以接入脚本动作、动作队列或设备控制模式。")
-                    color: "#6b7280"
-                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("当前任务：%1").arg(
+                              gameScriptController.currentTaskName.length > 0
+                              ? gameScriptController.currentTaskName
+                              : qsTr("未加载"))
+                    color: "#111827"
+                    font.pixelSize: 13
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: gameScriptController.selectedTaskSummary
+                    color: "#4b5563"
+                    font.pixelSize: 12
                     wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    text: gameScriptController.statusText
+                    color: "#374151"
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                    verticalAlignment: Text.AlignTop
                 }
             }
         }
@@ -727,24 +841,63 @@ ApplicationWindow {
             border.color: "#e5e7eb"
 
             ColumnLayout {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - 48, 420)
-                spacing: 8
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: window.compactVerticalSpacing
 
                 Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("右下：后续功能预留")
+                    Layout.fillWidth: true
+                    text: qsTr("角色状态")
                     color: "#111827"
                     font.pixelSize: 20
                     font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                TextArea {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 112
+                    readOnly: true
+                    selectByMouse: true
+                    persistentSelection: true
+                    text: gameScriptController.deviceStatusText
+                    color: "#111827"
+                    wrapMode: TextArea.Wrap
+                    font.pixelSize: 12
+                    background: Rectangle {
+                        color: "#f9fafb"
+                        border.color: "#e5e7eb"
+                        radius: 6
+                    }
                 }
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("后续可以接入图像识别结果、脚本状态或运行指标。")
-                    color: "#6b7280"
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
+                    text: qsTr("运行日志")
+                    color: "#374151"
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+
+                    TextArea {
+                        readOnly: true
+                        selectByMouse: true
+                        persistentSelection: true
+                        text: gameScriptController.logText
+                        color: "#111827"
+                        wrapMode: TextArea.Wrap
+                        font.pixelSize: 13
+                        background: Rectangle {
+                            color: "#f9fafb"
+                            border.color: "#e5e7eb"
+                            radius: 6
+                        }
+                    }
                 }
             }
         }

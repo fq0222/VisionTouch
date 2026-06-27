@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "scriptId": "mhxy_catch_ghost_leader",
+  "game": "梦幻西游",
+  "task": "抓鬼",
+  "name": "抓鬼_队长",
+  "resolution": {
+    "supported": ["1080p", "720p"],
+    "default": "1080p"
+  },
+  "defaultFailure": {
+    "retry": 1,
+    "intervalMs": 500,
+    "then": {
+      "type": "manualIntervention",
+      "message": "当前步骤识别失败，请人工处理。"
+    }
+  },
+  "stateDefinitions": {
+    "roleState": ["unknown", "idle", "moving", "dialog", "inBattle", "teamFollowing", "waiting"],
+    "taskState": ["idle", "running", "paused", "waitingManual", "completed", "failed"]
+  },
+  "customRoleStates": ["catchGhostFindingNpc"],
+  "steps": [
+    {
+      "id": "find_task_button",
+      "label": "寻找任务按钮",
+      "recognize": {
+        "type": "findPic",
+        "region": [0, 0, 1080, 2400],
+        "template": "assets/梦幻西游/1080p/抓鬼/task_button.bmp",
+        "direction": 0,
+        "similarity": 0.9
+      },
+      "onFound": {
+        "actions": [
+          {
+            "type": "click",
+            "target": "$result.center",
+            "executor": "adb",
+            "delayAfterMs": 300
+          }
+        ],
+        "setState": {
+          "roleState": "moving",
+          "taskCompleted": false
+        },
+        "next": "publish_battle"
+      }
+    },
+    {
+      "id": "publish_battle",
+      "label": "发布进入战斗事件",
+      "emitEvent": {
+        "name": "leaderEnteredBattle",
+        "payload": {
+          "source": "$device.slot"
+        }
+      }
+    }
+  ]
+}
